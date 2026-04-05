@@ -1,0 +1,26 @@
+## Python syntax highlighting extension for goed
+## Place this file in the same dir as goed, or in ~/.config/goed/
+
+#color = #bb9af7
+keywords = ["def", "class", "import", "from", "as", "if", "elif", "else", "for", "while", "return", "yield", "pass", "break", "continue", "and", "or", "not", "in", "is", "lambda", "with", "try", "except", "finally", "raise", "global", "nonlocal", "del", "assert", "async", "await"]
+
+#color = #ff9e64
+keywords = ["True", "False", "None"]
+
+#color = #9ece6a
+@string = "(?:[^"\\]|\\.)*"
+
+#color = #9ece6a
+@string2 = '(?:[^'\\]|\\.)*'
+
+#color = #565f89
+@comment = #.*$
+
+#color = #ff9e64
+@number = \b\d+(\.\d+)?\b
+
+#color = #7aa2f7
+@decorator = @[A-Za-z_][A-Za-z0-9_]*
+
+#color = #2ac3de
+@type = \b[A-Z][A-Za-z0-9_]*\b
