@@ -343,6 +343,8 @@ func (a *App) handleCmdKey(ev tb.Event) bool {
 		} else {
 			a.CmdBuf = ""
 		}
+	case tb.KeySpace:
+		a.CmdBuf += " "
 	default:
 		if ev.Ch != 0 {
 			a.CmdBuf += string(ev.Ch)
@@ -421,7 +423,15 @@ func (a *App) execCmd(raw string) {
 // handleTabCmd handles :tab <n|l|r|ll|rr|...>
 func (a *App) handleTabCmd(args []string) {
 	if len(args) == 0 {
-		a.setStatus("Usage: :tab <number|l|r|ll|rr|...>")
+		if len(a.Tabs) == 0 {
+			a.setStatus("No tabs available")
+			return
+		}
+		names := make([]string, 0, len(a.Tabs))
+		for i, tab := range a.Tabs {
+			names = append(names, fmt.Sprintf("%d:%s", i+1, tabName(tab, i)))
+		}
+		a.setStatus("Tabs: " + strings.Join(names, ", "))
 		return
 	}
 	arg := strings.TrimSpace(args[0])

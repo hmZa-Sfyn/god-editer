@@ -276,6 +276,20 @@ func (a *App) drawCmdPalette() {
 }
 
 func (a *App) cmdHints(prefix string) string {
+	if prefix == "tab" || strings.HasPrefix(prefix, "tab ") {
+		hints := []string{":tab <number> — switch tab"}
+		for i, tab := range a.Tabs {
+			if i >= 5 {
+				break
+			}
+			hints = append(hints, fmt.Sprintf(":tab %d — %s", i+1, tabName(tab, i)))
+		}
+		if len(a.Tabs) > 5 {
+			hints = append(hints, fmt.Sprintf("... and %d more", len(a.Tabs)-5))
+		}
+		return strings.Join(hints, "  │  ")
+	}
+
 	all := []string{
 		":w — save", ":q — quit", ":q! — force quit", ":wq — save+quit",
 		":e — explorer", ":t — terminal", ":o <file> — open", ":sp <file> — split",
