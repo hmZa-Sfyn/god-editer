@@ -146,7 +146,52 @@ func (a *App) drawEditor(tab *Tab, x0, y0, w, h int) {
 			fg := ColorAtRune(spans, i, t.FgPrimary)
 			bg := bgLine
 
-			// Cursor cell
+			// Check if this character is selected
+			isSelected := false
+			if a.Selection != nil {
+				sel := a.Selection
+				// Normalize selection bounds
+				startRow, startCol := sel.StartRow, sel.StartCol
+				endRow, endCol := sel.EndRow, sel.EndCol
+				if startRow > endRow || (startRow == endRow && startCol > endCol) {
+					startRow, startCol, endRow, endCol = endRow, endCol, startRow, startCol
+				}
+
+				if lineIdx > startRow && lineIdx < endRow {
+					// Entire line is selected
+					isSelected = true
+				} else if lineIdx == startRow && lineIdx == endRow {
+					// Same line selection
+					if i >= startCol && i < endCol {
+						isSelected = true
+					}
+				} else if lineIdx == startRow {
+					// Start line
+					if i >= startCol {
+						isSelected = true
+					}
+				} else if lineIdx == endRow {
+					// End line
+					if i < endCol {
+						isSelected = true
+					}
+				}
+			}
+
+			if isSelected {
+				fg = t.ColorSel
+				if fg == t.BgPrimary || fg == bgLine {
+					fg = t.FgPrimary
+				}
+				if bg == t.BgPrimary {
+					bg = t.ColorSel
+				} else {
+					// Swap fg and bg for selection
+					fg, bg = bg, fg
+				}
+			}
+
+			// Cursor cell (overrides selection)
 			if lineIdx == tab.CurRow && i == tab.CurCol {
 				fg = t.BgPrimary
 				bg = t.FgPrimary

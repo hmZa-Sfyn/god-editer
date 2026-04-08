@@ -1,0 +1,24 @@
+# gide dark theme
+bg_primary     = default
+bg_secondary   = 236
+bg_last        = 234
+fg_primary     = white
+fg_secondary   = light_white
+fg_last        = darkgray
+color_status   = blue
+color_tab_active   = cyan
+color_tab_inactive = default
+color_curline  = 236
+color_keyword  = yellow
+color_string   = green
+color_comment  = darkgray
+color_cmd      = magenta
+color_sel      = blue
+color_err      = red
+color_lineno   = darkgray
+color_operator = light_cyan
+color_number   = light_magenta
+color_type     = light_blue
+color_func     = light_green
+status_fg      = black
+status_bg      = blue

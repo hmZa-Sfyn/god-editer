@@ -1,0 +1,21 @@
+# Shell/Bash syntax highlighting for gide
+
+# Comments
+#.*$ = darkgray
+
+# Strings
+"([^"\\]|\\.)*" = green
+'[^']*' = green
+
+# Keywords
+\b(if|then|else|elif|fi|for|while|do|done|case|esac|in|function|return|exit|local|export|readonly|declare|typeset|set|unset|shift|source|alias|echo|printf|read|test|true|false)\b = yellow bold
+
+# Variables
+\$[A-Za-z_][A-Za-z0-9_]* = light_magenta
+\$\{[^}]+\} = light_magenta
+
+# Numbers
+\b[0-9]+\b = light_magenta
+
+# Operators
+(&&|\|\||>>|<<|[|&;<>]) = light_cyan

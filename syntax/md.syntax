@@ -1,0 +1,30 @@
+# Markdown syntax highlighting for gide
+
+# Headers
+^#{1,6}\s.* = yellow bold
+
+# Bold
+\*\*[^*]+\*\* = white bold
+__[^_]+__ = white bold
+
+# Italic
+\*[^*]+\* = light_white
+_[^_]+_ = light_white
+
+# Code inline
+` + "`[^`]+`" + ` = green
+
+# Links
+\[[^\]]+\]\([^)]+\) = light_cyan underline
+
+# URLs
+https?://[^\s]+ = light_cyan underline
+
+# List items
+^[\s]*[-*+]\s = light_yellow
+
+# Blockquote
+^>\s.* = darkgray
+
+# Horizontal rule
+^---+ = darkgray

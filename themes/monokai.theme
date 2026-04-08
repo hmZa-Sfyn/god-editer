@@ -1,0 +1,24 @@
+# gide monokai theme
+bg_primary     = 235
+bg_secondary   = 237
+bg_last        = 233
+fg_primary     = 231
+fg_secondary   = 253
+fg_last        = 244
+color_status   = 52
+color_tab_active   = 197
+color_tab_inactive = 237
+color_curline  = 237
+color_keyword  = 197
+color_string   = 148
+color_comment  = 244
+color_cmd      = 208
+color_sel      = 24
+color_err      = 197
+color_lineno   = 241
+color_operator = 197
+color_number   = 141
+color_type     = 81
+color_func     = 148
+status_fg      = 231
+status_bg      = 52

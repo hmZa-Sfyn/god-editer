@@ -1,0 +1,24 @@
+# gide solarized theme
+bg_primary     = 234
+bg_secondary   = 235
+bg_last        = 233
+fg_primary     = 136
+fg_secondary   = 244
+fg_last        = 240
+color_status   = 24
+color_tab_active   = 37
+color_tab_inactive = 235
+color_curline  = 235
+color_keyword  = 33
+color_string   = 64
+color_comment  = 240
+color_cmd      = 125
+color_sel      = 24
+color_err      = 160
+color_lineno   = 240
+color_operator = 37
+color_number   = 125
+color_type     = 166
+color_func     = 33
+status_fg      = 231
+status_bg      = 24

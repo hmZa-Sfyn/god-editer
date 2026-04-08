@@ -1,0 +1,29 @@
+# JavaScript / TypeScript syntax highlighting for gide
+
+# Line comments
+//.*$ = darkgray
+
+# Block comments (simplified single line match)
+/\*.*?\*/ = darkgray
+
+# Template literals
+` + "`[^`]*`" + ` = green
+
+# Strings
+"([^"\\]|\\.)*" = green
+'([^'\\]|\\.)*' = green
+
+# Keywords
+\b(break|case|catch|class|const|continue|debugger|default|delete|do|else|export|extends|finally|for|function|if|import|in|instanceof|let|new|return|super|switch|this|throw|try|typeof|var|void|while|with|yield|async|await|of|from|as|static|get|set)\b = yellow bold
+
+# TypeScript extras
+\b(type|interface|enum|implements|declare|namespace|abstract|readonly|keyof|infer|never|unknown|any|string|number|boolean|symbol|object|undefined|null|void)\b = light_blue
+
+# Built-in objects
+\b(console|Math|JSON|Object|Array|String|Number|Boolean|Promise|Error|Map|Set|Date|RegExp|Symbol|Proxy|Reflect|globalThis|window|document)\b = light_cyan
+
+# Numbers
+\b([0-9]+\.?[0-9]*([eE][+-]?[0-9]+)?|0x[0-9a-fA-F]+|0b[01]+|0o[0-7]+)\b = light_magenta
+
+# Operators
+(===|!==|==|!=|<=|>=|=>|&&|\|\||[+\-*/%&|^~<>!=?:]) = light_cyan

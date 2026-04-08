@@ -227,13 +227,17 @@ func (a *App) handleEditorKey(tab *Tab, ev tb.Event) {
 			tab.CurRow = buf.MoveLineUp(tab.CurRow)
 		} else {
 			tab.CurRow -= speed
+			a.Selection = nil // Clear selection on normal movement
 		}
+
 	case tb.KeyArrowDown:
 		if ev.Mod == tb.ModAlt {
 			tab.CurRow = buf.MoveLineDown(tab.CurRow)
 		} else {
 			tab.CurRow += speed
+			a.Selection = nil
 		}
+
 	case tb.KeyArrowLeft:
 		if ev.Mod == tb.ModAlt {
 			tab.CurCol = WordLeft(buf.Lines[tab.CurRow], tab.CurCol)
@@ -244,7 +248,9 @@ func (a *App) handleEditorKey(tab *Tab, ev tb.Event) {
 				tab.CurRow--
 				tab.CurCol = buf.LineLen(tab.CurRow)
 			}
+			a.Selection = nil
 		}
+
 	case tb.KeyArrowRight:
 		if ev.Mod == tb.ModAlt {
 			tab.CurCol = WordRight(buf.Lines[tab.CurRow], tab.CurCol)
@@ -256,40 +262,61 @@ func (a *App) handleEditorKey(tab *Tab, ev tb.Event) {
 				tab.CurRow++
 				tab.CurCol = 0
 			}
+			a.Selection = nil
 		}
+
 	case tb.KeyHome:
 		tab.CurCol = 0
+		a.Selection = nil
+
 	case tb.KeyEnd:
 		tab.CurCol = buf.LineLen(tab.CurRow)
+		a.Selection = nil
+
 	case tb.KeyPgup:
 		tab.CurRow -= a.editorHeight() - 2
+		a.Selection = nil
+
 	case tb.KeyPgdn:
 		tab.CurRow += a.editorHeight() - 2
+		a.Selection = nil
+
 	case tb.KeyEnter:
 		r, c := buf.NewLine(tab.CurRow, tab.CurCol)
 		tab.CurRow, tab.CurCol = r, c
+		a.Selection = nil
+
 	case tb.KeyBackspace, tb.KeyBackspace2:
 		r, c := buf.DeleteChar(tab.CurRow, tab.CurCol)
 		tab.CurRow, tab.CurCol = r, c
+		a.Selection = nil
+
 	case tb.KeyDelete:
 		buf.DeleteForward(tab.CurRow, tab.CurCol)
+		a.Selection = nil
+
 	case tb.KeyTab:
-		// Insert 4 spaces instead of a tab arrow
+		// Insert 4 spaces instead of a tab character
 		for i := 0; i < 4; i++ {
 			buf.InsertChar(tab.CurRow, tab.CurCol, ' ')
 			tab.CurCol++
 		}
+		a.Selection = nil
+
 	case tb.KeySpace:
 		buf.InsertChar(tab.CurRow, tab.CurCol, ' ')
 		tab.CurCol++
+		a.Selection = nil
+
 	default:
 		if ev.Ch != 0 && ev.Ch != ':' {
 			buf.InsertChar(tab.CurRow, tab.CurCol, ev.Ch)
 			tab.CurCol++
+			a.Selection = nil
 		}
 	}
 
-	// Clamp cursor
+	// Clamp cursor position
 	if tab.CurRow < 0 {
 		tab.CurRow = 0
 	}
@@ -303,6 +330,7 @@ func (a *App) handleEditorKey(tab *Tab, ev tb.Event) {
 	if tab.CurCol > ll {
 		tab.CurCol = ll
 	}
+
 	a.clampScroll(tab)
 }
 
@@ -599,11 +627,68 @@ func (a *App) copySelection(tab *Tab) {
 
 func (a *App) cutSelection(tab *Tab) {
 	a.copySelection(tab)
-	if len(tab.Buffer.Lines) > 1 {
-		tab.Buffer.Lines = append(tab.Buffer.Lines[:tab.CurRow], tab.Buffer.Lines[tab.CurRow+1:]...)
+	if a.Selection != nil {
+		a.deleteSelection(tab)
 	} else {
-		tab.Buffer.Lines[0] = ""
+		// Cut current line if no selection
+		if len(tab.Buffer.Lines) > 1 {
+			a.Clipboard = tab.Buffer.Lines[tab.CurRow] + "\n"
+			tab.Buffer.Lines = append(tab.Buffer.Lines[:tab.CurRow], tab.Buffer.Lines[tab.CurRow+1:]...)
+		} else {
+			a.Clipboard = tab.Buffer.Lines[0]
+			tab.Buffer.Lines[0] = ""
+		}
+		tab.Buffer.Modified = true
 	}
+	a.Selection = nil
+}
+
+func (a *App) deleteSelection(tab *Tab) {
+	if a.Selection == nil {
+		return
+	}
+	sel := a.Selection
+
+	// Normalize selection (start should be before end)
+	startRow, startCol, endRow, endCol := sel.StartRow, sel.StartCol, sel.EndRow, sel.EndCol
+	if startRow > endRow || (startRow == endRow && startCol > endCol) {
+		startRow, startCol, endRow, endCol = endRow, endCol, startRow, startCol
+	}
+
+	if startRow == endRow {
+		// Single line selection
+		line := []rune(tab.Buffer.Lines[startRow])
+		if startCol < len(line) && endCol <= len(line) {
+			newLine := string(line[:startCol]) + string(line[endCol:])
+			tab.Buffer.Lines[startRow] = newLine
+			tab.CurRow = startRow
+			tab.CurCol = startCol
+		}
+	} else {
+		// Multi-line selection
+		// First line: from startCol to end
+		firstLine := []rune(tab.Buffer.Lines[startRow])
+		newFirstLine := string(firstLine[:startCol])
+		tab.Buffer.Lines[startRow] = newFirstLine
+
+		// Last line: from start to endCol
+		lastLine := []rune(tab.Buffer.Lines[endRow])
+		newLastLine := ""
+		if endCol < len(lastLine) {
+			newLastLine = string(lastLine[endCol:])
+		}
+
+		// Combine first and last lines
+		if startRow < endRow {
+			tab.Buffer.Lines[startRow] = newFirstLine + newLastLine
+			// Remove lines in between
+			tab.Buffer.Lines = append(tab.Buffer.Lines[:startRow+1], tab.Buffer.Lines[endRow+1:]...)
+		}
+
+		tab.CurRow = startRow
+		tab.CurCol = startCol
+	}
+
 	tab.Buffer.Modified = true
 	a.Selection = nil
 }

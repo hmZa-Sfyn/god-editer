@@ -1,0 +1,32 @@
+# Go syntax highlighting for gide
+# Format: regex = color [bold] [italic] [underline]
+
+# Line comments
+//.*$ = darkgray
+
+# String literals (double quoted)
+"([^"\\]|\\.)*" = green
+
+# Raw strings
+` + "`[^`]*`" + ` = green
+
+# Rune literals
+'([^'\\]|\\.)' = light_green
+
+# Keywords
+\b(func|package|import|var|const|type|struct|interface|if|else|for|range|return|switch|case|default|defer|go|select|chan|map|make|new|nil|true|false|break|continue|fallthrough|goto)\b = yellow bold
+
+# Built-in types
+\b(string|int|int8|int16|int32|int64|uint|uint8|uint16|uint32|uint64|float32|float64|complex64|complex128|bool|byte|rune|error|any)\b = light_blue
+
+# Built-in functions
+\b(len|cap|append|copy|delete|close|panic|recover|print|println|make|new)\b = light_cyan
+
+# Function definitions
+\bfunc\s+([A-Za-z_][A-Za-z0-9_]*) = light_green
+
+# Numbers (int, float, hex)
+\b(0x[0-9a-fA-F]+|[0-9]+\.?[0-9]*([eE][+-]?[0-9]+)?)\b = light_magenta
+
+# Operators and punctuation
+(:=|==|!=|<=|>=|&&|\|\||<-|\+\+|--|[+\-*/%&|^~<>!=]) = light_cyan
