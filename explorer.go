@@ -101,11 +101,9 @@ func (a *App) DrawExplorer(tab *Tab) {
 	}
 
 	maxRows := a.editorHeight() - 2
-	for i, entry := range a.ExplEntries {
-		if i >= maxRows {
-			break
-		}
-		screenY := y0 + 2 + i
+	for i := a.ExplScrollY; i < len(a.ExplEntries) && i < a.ExplScrollY+maxRows; i++ {
+		entry := a.ExplEntries[i]
+		screenY := y0 + 2 + (i - a.ExplScrollY)
 
 		fg := t.FgPrimary
 		bg := t.BgPrimary
@@ -197,32 +195,64 @@ func drawStringColor(x, y int, s string, fg, bg tb.Attribute) {
 
 // handleExplorerKey handles keystrokes in the explorer panel
 func (a *App) handleExplorerKey(tab *Tab, ev tb.Event) {
+	maxRows := a.editorHeight() - 2
 	switch ev.Key {
 	case tb.KeyArrowUp:
 		if a.ExplCursor > 0 {
 			a.ExplCursor--
+			if a.ExplCursor < a.ExplScrollY {
+				a.ExplScrollY = a.ExplCursor
+			}
 		}
 	case tb.KeyArrowDown:
 		if a.ExplCursor < len(a.ExplEntries)-1 {
 			a.ExplCursor++
+			if a.ExplCursor >= a.ExplScrollY+maxRows {
+				a.ExplScrollY = a.ExplCursor - maxRows + 1
+			}
 		}
 	case tb.KeyPgup:
-		a.ExplCursor -= 10
+		a.ExplCursor -= maxRows
 		if a.ExplCursor < 0 {
 			a.ExplCursor = 0
 		}
+		a.ExplScrollY = a.ExplCursor
 	case tb.KeyPgdn:
-		a.ExplCursor += 10
+		a.ExplCursor += maxRows
 		if a.ExplCursor >= len(a.ExplEntries) {
 			a.ExplCursor = len(a.ExplEntries) - 1
+		}
+		a.ExplScrollY = a.ExplCursor - maxRows + 1
+		if a.ExplScrollY < 0 {
+			a.ExplScrollY = 0
 		}
 	case tb.KeyEnter:
 		a.explorerSelect()
 	case tb.KeyEsc:
-		a.closeTab()
+		if ev.Mod == 4 {
+			// Ctrl+Esc: Go to parent directory
+			parentDir := filepath.Dir(a.ExplorerDir)
+			if parentDir != a.ExplorerDir {
+				a.ExplorerDir = parentDir
+				a.ExplCursor = 0
+				a.ExplScrollY = 0
+				a.reloadExplorer()
+			}
+		} else {
+			a.closeTab()
+		}
 	}
 	if ev.Ch == 'q' || ev.Ch == 'Q' {
 		a.closeTab()
+	}
+	if ev.Ch == 'n' || ev.Ch == 'N' {
+		a.explorerNewFile()
+	}
+	if ev.Ch == 'r' || ev.Ch == 'R' {
+		a.explorerRename()
+	}
+	if ev.Ch == 'd' || ev.Ch == 'D' {
+		a.explorerDelete()
 	}
 	tab.CurRow = a.ExplCursor
 }
@@ -244,6 +274,7 @@ func (a *App) explorerSelect() {
 		}
 		a.ExplorerDir = newDir
 		a.ExplCursor = 0
+		a.ExplScrollY = 0
 		a.reloadExplorer()
 	} else {
 		path := filepath.Join(a.ExplorerDir, entry.Name)
@@ -290,6 +321,42 @@ func (a *App) closeCurrentExplorer() {
 	}
 }
 
+// explorerNewFile creates a new file
+func (a *App) explorerNewFile() {
+	a.setStatus("New file: use :o <name> to create")
+}
+
+// explorerRename renames the selected file
+func (a *App) explorerRename() {
+	if len(a.ExplEntries) == 0 {
+		return
+	}
+	entry := a.ExplEntries[a.ExplCursor]
+	if entry.Name == "." || entry.Name == ".." {
+		return
+	}
+	oldPath := filepath.Join(a.ExplorerDir, entry.Name)
+	a.setStatus(fmt.Sprintf("Rename %s - not implemented yet", oldPath))
+}
+
+// explorerDelete deletes the selected file
+func (a *App) explorerDelete() {
+	if len(a.ExplEntries) == 0 {
+		return
+	}
+	entry := a.ExplEntries[a.ExplCursor]
+	if entry.Name == "." || entry.Name == ".." {
+		return
+	}
+	path := filepath.Join(a.ExplorerDir, entry.Name)
+	if err := os.Remove(path); err != nil {
+		a.setStatus("Delete error: " + err.Error())
+	} else {
+		a.setStatus("Deleted: " + entry.Name)
+		a.reloadExplorer()
+	}
+}
+
 // ExplFiles returns just the names for backward compat
 func ExplFileNames(entries []ExplorerEntry) []string {
 	names := make([]string, len(entries))
@@ -325,6 +392,7 @@ func (a *App) OpenExplorerTab() {
 	}
 	a.ExplEntries = entries
 	a.ExplCursor = 0
+	a.ExplScrollY = 0
 
 	var lines []string
 	for _, e := range entries {

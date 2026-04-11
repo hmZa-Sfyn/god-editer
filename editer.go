@@ -1,17 +1,17 @@
 package main
 
 import (
-	"os"
 	"fmt"
+	"os"
 	"strings"
 	"unicode/utf8"
 )
 
 // Buffer holds file content as lines
 type Buffer struct {
-	Lines    []string
-	FilePath string
-	Modified bool
+	Lines     []string
+	FilePath  string
+	Modified  bool
 	UndoStack []UndoEntry
 	RedoStack []UndoEntry
 }
@@ -28,7 +28,9 @@ func NewBuffer(path string) (*Buffer, error) {
 		b.Lines = []string{""}
 		return b, nil
 	}
-	data, err := os.ReadFile(path)
+
+	// Check file size
+	info, err := os.Stat(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			b.Lines = []string{""}
@@ -36,10 +38,29 @@ func NewBuffer(path string) (*Buffer, error) {
 		}
 		return nil, err
 	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+
 	lines := strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n")
 	if len(lines) == 0 {
 		lines = []string{""}
 	}
+
+	// If file is large (>1MB or >10000 lines), load in chunks
+	const maxLines = 1000
+	const maxSize = 1000000 // 1MB
+	if len(data) > maxSize || len(lines) > maxLines {
+		// Load only first maxLines
+		if len(lines) > maxLines {
+			lines = lines[:maxLines]
+			lines = append(lines, "", "[File truncated - large file. Use :full to load completely]")
+		}
+		// TODO: Add flag to load full file
+	}
+
 	b.Lines = lines
 	return b, nil
 }

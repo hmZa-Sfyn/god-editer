@@ -34,21 +34,24 @@ type Tab struct {
 
 // App is the main application
 type App struct {
-	Tabs       []*Tab
-	ActiveTab  int
-	Width      int
-	Height     int
-	StatusMsg  string
-	CmdMode    bool
-	CmdBuf     string
-	CmdHistory []string
-	CmdHistIdx int
-	Clipboard  string
-	Selection  *Sel
+	Tabs           []*Tab
+	ActiveTab      int
+	Width          int
+	Height         int
+	StatusMsg      string
+	CmdMode        bool
+	CmdBuf         string
+	CmdHistory     []string
+	CmdHistIdx     int
+	CmdSuggestions []string
+	CmdSugIdx      int
+	Clipboard      string
+	Selection      *Sel
 
 	ExplorerDir string
 	ExplEntries []ExplorerEntry
 	ExplCursor  int
+	ExplScrollY int
 
 	Theme  *Theme
 	Themes map[string]*Theme
@@ -93,6 +96,30 @@ func NewApp(path string) (*App, error) {
 		Themes:      themes,
 		SyntaxCache: map[string]*SyntaxDef{},
 	}
+
+	// Load command history
+	histFile := filepath.Join(cfgDir, "cmd_history.txt")
+	if data, err := os.ReadFile(histFile); err == nil {
+		lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+		for _, line := range lines {
+			if line != "" {
+				app.CmdHistory = append(app.CmdHistory, line)
+			}
+		}
+	}
+
+	// Load and execute init file
+	initFile := filepath.Join(home, ".gide-init")
+	if data, err := os.ReadFile(initFile); err == nil {
+		lines := strings.Split(strings.TrimSpace(string(data)), "\n")
+		for _, line := range lines {
+			line = strings.TrimSpace(line)
+			if line != "" && !strings.HasPrefix(line, "#") {
+				app.execCmd(line)
+			}
+		}
+	}
+
 	return app, nil
 }
 
@@ -146,7 +173,7 @@ func (a *App) handleKey(ev tb.Event) bool {
 		return a.confirmExit()
 	case ev.Key == tb.KeyCtrlS:
 		a.saveTab(tab)
-	case ev.Ch == ':':
+	case ev.Ch == ':' && ev.Mod == 4:
 		a.openCmd()
 	case ev.Key == tb.KeyCtrlT:
 		a.toggleTerminal()
@@ -201,7 +228,10 @@ func (a *App) handleKey(ev tb.Event) bool {
 		if tab != nil {
 			a.paste(tab)
 		}
-	default:
+	case ev.Key == tb.KeyCtrlD:
+		if tab != nil {
+			a.deleteSelection(tab)
+		}
 		if tab == nil {
 			break
 		}
@@ -223,7 +253,15 @@ func (a *App) handleEditorKey(tab *Tab, ev tb.Event) {
 
 	switch ev.Key {
 	case tb.KeyArrowUp:
-		if ev.Mod == tb.ModAlt {
+		if ev.Mod == 4 || ev.Mod == 1 {
+			// Ctrl/Shift+Up: select up
+			if a.Selection == nil {
+				a.Selection = &Sel{StartRow: tab.CurRow, StartCol: tab.CurCol, EndRow: tab.CurRow, EndCol: tab.CurCol}
+			}
+			tab.CurRow -= 1
+			a.Selection.EndRow = tab.CurRow
+			a.Selection.EndCol = tab.CurCol
+		} else if ev.Mod == tb.ModAlt {
 			tab.CurRow = buf.MoveLineUp(tab.CurRow)
 		} else {
 			tab.CurRow -= speed
@@ -231,7 +269,15 @@ func (a *App) handleEditorKey(tab *Tab, ev tb.Event) {
 		}
 
 	case tb.KeyArrowDown:
-		if ev.Mod == tb.ModAlt {
+		if ev.Mod == 4 || ev.Mod == 1 {
+			// Ctrl/Shift+Down: select down
+			if a.Selection == nil {
+				a.Selection = &Sel{StartRow: tab.CurRow, StartCol: tab.CurCol, EndRow: tab.CurRow, EndCol: tab.CurCol}
+			}
+			tab.CurRow += 1
+			a.Selection.EndRow = tab.CurRow
+			a.Selection.EndCol = tab.CurCol
+		} else if ev.Mod == tb.ModAlt {
 			tab.CurRow = buf.MoveLineDown(tab.CurRow)
 		} else {
 			tab.CurRow += speed
@@ -239,7 +285,20 @@ func (a *App) handleEditorKey(tab *Tab, ev tb.Event) {
 		}
 
 	case tb.KeyArrowLeft:
-		if ev.Mod == tb.ModAlt {
+		if ev.Mod == 4 || ev.Mod == 1 {
+			// Ctrl/Shift+Left: select left
+			if a.Selection == nil {
+				a.Selection = &Sel{StartRow: tab.CurRow, StartCol: tab.CurCol, EndRow: tab.CurRow, EndCol: tab.CurCol}
+			}
+			if tab.CurCol > 0 {
+				tab.CurCol--
+			} else if tab.CurRow > 0 {
+				tab.CurRow--
+				tab.CurCol = buf.LineLen(tab.CurRow)
+			}
+			a.Selection.EndRow = tab.CurRow
+			a.Selection.EndCol = tab.CurCol
+		} else if ev.Mod == tb.ModAlt {
 			tab.CurCol = WordLeft(buf.Lines[tab.CurRow], tab.CurCol)
 		} else {
 			if tab.CurCol > 0 {
@@ -252,7 +311,21 @@ func (a *App) handleEditorKey(tab *Tab, ev tb.Event) {
 		}
 
 	case tb.KeyArrowRight:
-		if ev.Mod == tb.ModAlt {
+		if ev.Mod == 4 || ev.Mod == 1 {
+			// Ctrl/Shift+Right: select right
+			if a.Selection == nil {
+				a.Selection = &Sel{StartRow: tab.CurRow, StartCol: tab.CurCol, EndRow: tab.CurRow, EndCol: tab.CurCol}
+			}
+			ll := buf.LineLen(tab.CurRow)
+			if tab.CurCol < ll {
+				tab.CurCol++
+			} else if tab.CurRow < len(buf.Lines)-1 {
+				tab.CurRow++
+				tab.CurCol = 0
+			}
+			a.Selection.EndRow = tab.CurRow
+			a.Selection.EndCol = tab.CurCol
+		} else if ev.Mod == tb.ModAlt {
 			tab.CurCol = WordRight(buf.Lines[tab.CurRow], tab.CurCol)
 		} else {
 			ll := buf.LineLen(tab.CurRow)
@@ -309,7 +382,7 @@ func (a *App) handleEditorKey(tab *Tab, ev tb.Event) {
 		a.Selection = nil
 
 	default:
-		if ev.Ch != 0 && ev.Ch != ':' {
+		if ev.Ch != 0 {
 			buf.InsertChar(tab.CurRow, tab.CurCol, ev.Ch)
 			tab.CurCol++
 			a.Selection = nil
@@ -340,6 +413,8 @@ func (a *App) openCmd() {
 	a.CmdMode = true
 	a.CmdBuf = ""
 	a.CmdHistIdx = len(a.CmdHistory)
+	a.CmdSuggestions = nil
+	a.CmdSugIdx = 0
 }
 
 func (a *App) handleCmdKey(ev tb.Event) bool {
@@ -348,9 +423,14 @@ func (a *App) handleCmdKey(ev tb.Event) bool {
 		a.CmdMode = false
 		a.CmdBuf = ""
 	case tb.KeyEnter:
+		if len(a.CmdSuggestions) > 0 && a.CmdSugIdx < len(a.CmdSuggestions) {
+			// Use selected suggestion
+			a.CmdBuf = a.CmdSuggestions[a.CmdSugIdx]
+		}
 		a.execCmd(a.CmdBuf)
 		if a.CmdBuf != "" {
 			a.CmdHistory = append(a.CmdHistory, a.CmdBuf)
+			a.saveCmdHistory()
 		}
 		a.CmdMode = false
 		a.CmdBuf = ""
@@ -358,24 +438,39 @@ func (a *App) handleCmdKey(ev tb.Event) bool {
 		if len(a.CmdBuf) > 0 {
 			_, size := utf8.DecodeLastRuneInString(a.CmdBuf)
 			a.CmdBuf = a.CmdBuf[:len(a.CmdBuf)-size]
+			a.updateCmdSuggestions()
 		}
 	case tb.KeyArrowUp:
-		if a.CmdHistIdx > 0 {
-			a.CmdHistIdx--
-			a.CmdBuf = a.CmdHistory[a.CmdHistIdx]
+		if len(a.CmdSuggestions) > 0 {
+			if a.CmdSugIdx > 0 {
+				a.CmdSugIdx--
+			}
+		} else {
+			if a.CmdHistIdx > 0 {
+				a.CmdHistIdx--
+				a.CmdBuf = a.CmdHistory[a.CmdHistIdx]
+			}
 		}
 	case tb.KeyArrowDown:
-		if a.CmdHistIdx < len(a.CmdHistory)-1 {
-			a.CmdHistIdx++
-			a.CmdBuf = a.CmdHistory[a.CmdHistIdx]
+		if len(a.CmdSuggestions) > 0 {
+			if a.CmdSugIdx < len(a.CmdSuggestions)-1 {
+				a.CmdSugIdx++
+			}
 		} else {
-			a.CmdBuf = ""
+			if a.CmdHistIdx < len(a.CmdHistory)-1 {
+				a.CmdHistIdx++
+				a.CmdBuf = a.CmdHistory[a.CmdHistIdx]
+			} else {
+				a.CmdBuf = ""
+			}
 		}
 	case tb.KeySpace:
 		a.CmdBuf += " "
+		a.updateCmdSuggestions()
 	default:
 		if ev.Ch != 0 {
 			a.CmdBuf += string(ev.Ch)
+			a.updateCmdSuggestions()
 		}
 	}
 	return true
@@ -404,12 +499,40 @@ func (a *App) execCmd(raw string) {
 		a.saveTab(a.activeTab())
 		a.closeTab()
 	case "e":
+		if len(args) > 0 && args[0] == "." {
+			tab := a.activeTab()
+			if tab != nil && tab.Kind == PanelEditor && tab.Buffer.FilePath != "" {
+				dir := filepath.Dir(tab.Buffer.FilePath)
+				a.ExplorerDir = dir
+				a.ExplCursor = 0
+				a.ExplScrollY = 0
+				a.reloadExplorer()
+			}
+		}
 		a.OpenExplorerTab()
 	case "t":
 		a.toggleTerminal()
 	case "o":
 		if len(args) > 0 {
-			a.openFile(args[0])
+			path := args[0]
+			line := 0
+			if len(args) > 1 {
+				if l, err := strconv.Atoi(args[1]); err == nil {
+					line = l - 1 // 1-based to 0-based
+				}
+			}
+			a.openFile(path)
+			if line > 0 {
+				tab := a.activeTab()
+				if tab != nil && tab.Kind == PanelEditor {
+					if line >= len(tab.Buffer.Lines) {
+						line = len(tab.Buffer.Lines) - 1
+					}
+					tab.CurRow = line
+					tab.CurCol = 0
+					a.clampScroll(tab)
+				}
+			}
 		} else {
 			a.OpenExplorerTab()
 		}
@@ -422,6 +545,9 @@ func (a *App) execCmd(raw string) {
 	case "config":
 		cfgPath := filepath.Join(os.Getenv("HOME"), ".gide.conf")
 		a.openFile(cfgPath)
+	case "init":
+		initPath := filepath.Join(os.Getenv("HOME"), ".gide-init")
+		a.openFile(initPath)
 	case "cmd":
 		if len(args) > 0 {
 			a.runShellCmd(strings.Join(args, " "))
@@ -437,9 +563,42 @@ func (a *App) execCmd(raw string) {
 			}
 			a.setStatus("Themes: " + strings.Join(names, ", "))
 		}
-	case "tab":
-		a.handleTabCmd(args)
-	default:
+	case "goto":
+		if len(args) > 0 {
+			if line, err := strconv.Atoi(args[0]); err == nil {
+				tab := a.activeTab()
+				if tab != nil && tab.Kind == PanelEditor {
+					line-- // 1-based to 0-based
+					if line < 0 {
+						line = 0
+					}
+					if line >= len(tab.Buffer.Lines) {
+						line = len(tab.Buffer.Lines) - 1
+					}
+					tab.CurRow = line
+					tab.CurCol = 0
+					a.clampScroll(tab)
+				}
+			}
+		}
+	case "b":
+		if len(args) > 0 {
+			dir := args[0]
+			if !filepath.IsAbs(dir) {
+				dir = filepath.Join(a.ExplorerDir, dir)
+			}
+			if info, err := os.Stat(dir); err == nil && info.IsDir() {
+				a.ExplorerDir = dir
+				a.ExplCursor = 0
+				a.ExplScrollY = 0
+				a.reloadExplorer()
+				a.OpenExplorerTab()
+			} else {
+				a.setStatus("Directory not found: " + dir)
+			}
+		} else {
+			a.setStatus("Usage: b <directory>")
+		}
 		if strings.HasPrefix(raw, "!") {
 			a.runShellCmd(raw[1:])
 		} else {
@@ -567,6 +726,14 @@ func (a *App) forceCloseTab() {
 }
 
 func (a *App) openFile(path string) {
+	// Check if file is already open
+	for i, tab := range a.Tabs {
+		if tab.Kind == PanelEditor && tab.Buffer.FilePath == path {
+			a.ActiveTab = i
+			a.setStatus("File already open")
+			return
+		}
+	}
 	buf, err := NewBuffer(path)
 	if err != nil {
 		a.setStatus("Open error: " + err.Error())
@@ -749,8 +916,52 @@ func (a *App) getSelectedText(tab *Tab) string {
 	return sb.String()
 }
 
-func (a *App) setStatus(msg string) {
-	a.StatusMsg = msg
+func (a *App) updateCmdSuggestions() {
+	a.CmdSuggestions = nil
+	a.CmdSugIdx = 0
+	parts := strings.Fields(a.CmdBuf)
+	if len(parts) == 0 {
+		return
+	}
+	cmd := parts[0]
+	switch cmd {
+	case "theme":
+		a.CmdSuggestions = make([]string, 0, len(a.Themes))
+		for name := range a.Themes {
+			a.CmdSuggestions = append(a.CmdSuggestions, "theme "+name)
+		}
+	case "tab":
+		a.CmdSuggestions = make([]string, 0, len(a.Tabs))
+		for i, tab := range a.Tabs {
+			name := tabName(tab, i)
+			a.CmdSuggestions = append(a.CmdSuggestions, fmt.Sprintf("tab %d", i+1))
+		}
+	case "o", "open":
+		// Suggest files in current explorer dir
+		if entries, err := LoadExplorerEntries(a.ExplorerDir); err == nil {
+			a.CmdSuggestions = make([]string, 0)
+			for _, e := range entries {
+				if !e.IsDir && e.Name != "." && e.Name != ".." {
+					a.CmdSuggestions = append(a.CmdSuggestions, "open "+e.Name)
+				}
+			}
+		}
+	}
+}
+
+func (a *App) saveCmdHistory() {
+	home, _ := os.UserHomeDir()
+	cfgDir := filepath.Join(home, ".config", "gide")
+	histFile := filepath.Join(cfgDir, "cmd_history.txt")
+
+	// Keep only last 1000 commands
+	hist := a.CmdHistory
+	if len(hist) > 1000 {
+		hist = hist[len(hist)-1000:]
+	}
+
+	content := strings.Join(hist, "\n")
+	os.WriteFile(histFile, []byte(content), 0644)
 }
 
 func (a *App) activeTab() *Tab {
@@ -784,4 +995,8 @@ func (a *App) clampScroll(tab *Tab) {
 	if tab.CurCol >= tab.ScrollX+edW {
 		tab.ScrollX = tab.CurCol - edW + 1
 	}
+}
+
+func (a *App) setStatus(msg string) {
+	a.StatusMsg = msg
 }

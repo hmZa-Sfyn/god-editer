@@ -48,7 +48,7 @@ func (a *App) drawTabs() {
 	for i, tab := range a.Tabs {
 		name := tabName(tab, i)
 		if tab.Kind == PanelEditor && tab.Buffer.Modified {
-			name += "●"
+			name += "!"
 		}
 		label := " " + name + " "
 		fg := t.FgPrimary
@@ -64,7 +64,7 @@ func (a *App) drawTabs() {
 			}
 		}
 		if x < a.Width {
-			tb.SetCell(x, 0, '│', t.FgLast, t.BgPrimary)
+			tb.SetCell(x, 0, '|', t.FgLast, t.BgPrimary)
 			x++
 		}
 	}
@@ -262,10 +262,14 @@ func (a *App) drawStatusBar() {
 		if ext != "" {
 			langTag = " [" + ext + "]"
 		}
-		left = fmt.Sprintf(" %s%s%s  Ln %d Col %d ", tab.Buffer.FilePath, mod, langTag, tab.CurRow+1, tab.CurCol+1)
-		right = fmt.Sprintf(" theme:%s │ : cmd │ ^S save │ ^E explorer │ ^T term ", a.Theme.Name)
+		selInfo := ""
+		if a.Selection != nil {
+			selInfo = fmt.Sprintf(" SEL:%d-%d", a.Selection.StartRow+1, a.Selection.EndRow+1)
+		}
+		left = fmt.Sprintf(" %s%s%s%s  Ln %d/%d Col %d ", tab.Buffer.FilePath, mod, langTag, selInfo, tab.CurRow+1, len(tab.Buffer.Lines), tab.CurCol+1)
+		right = fmt.Sprintf(" theme:%s │ : cmd │ ^S save │ ^E explorer │ ^T term │ ^F find │ ^H replace ", a.Theme.Name)
 	} else if tab != nil && tab.Kind == PanelExplorer {
-		left = fmt.Sprintf(" 📁 %s  (Enter=open, ↑↓=nav, Esc=close) ", a.ExplorerDir)
+		left = fmt.Sprintf(" 📁 %s  (Enter=open, ↑↓=nav, ^Esc=up, Esc=close) ", a.ExplorerDir)
 	} else {
 		left = " gide "
 	}
@@ -302,10 +306,11 @@ func (a *App) drawCmdPalette() {
 	bg := t.BgSecondary
 	w := a.Width
 
-	for i := 0; i < w; i++ {
-		tb.SetCell(i, y-1, ' ', t.FgPrimary, bg)
-		tb.SetCell(i, y, ' ', t.FgPrimary, bg)
-		tb.SetCell(i, y+1, ' ', t.FgPrimary, bg)
+	// Clear area
+	for dy := -1; dy <= 5; dy++ {
+		for i := 0; i < w; i++ {
+			tb.SetCell(i, y+dy, ' ', t.FgPrimary, bg)
+		}
 	}
 
 	banner := " COMMAND PALETTE — Esc to close, Enter to run "
@@ -314,9 +319,33 @@ func (a *App) drawCmdPalette() {
 	prompt := ":" + a.CmdBuf + "█"
 	drawStr(2, y, prompt, t.FgPrimary, bg)
 
-	hints := a.cmdHints(a.CmdBuf)
-	if hints != "" {
-		drawStr(2, y+1, hints, t.FgLast, bg)
+	// Draw suggestions
+	if len(a.CmdSuggestions) > 0 {
+		startY := y + 1
+		maxSug := 5
+		for i, sug := range a.CmdSuggestions {
+			if i >= maxSug {
+				break
+			}
+			fg := t.FgPrimary
+			if i == a.CmdSugIdx {
+				fg = t.ColorKeyword
+				// Highlight background
+				for x := 0; x < w; x++ {
+					tb.SetCell(x, startY+i, ' ', fg, t.ColorTabAct)
+				}
+			}
+			sug = " " + sug
+			if len(sug) > w-4 {
+				sug = sug[:w-4]
+			}
+			drawStr(2, startY+i, sug, fg, bg)
+		}
+	} else {
+		hints := a.cmdHints(a.CmdBuf)
+		if hints != "" {
+			drawStr(2, y+1, hints, t.FgLast, bg)
+		}
 	}
 }
 

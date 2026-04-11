@@ -1,0 +1,41 @@
+BUG FIXES AND NEW FEATURES;
+
+- firstly allow users to use colon keyword in code, so they dont trigger colon command pallete everytime they do it!
+- allow ctrl+arrow-keys to select text, weather single line or multiline, and then user can do following operations, copy/cut/remove/remove+paste! use a different codeing techniwue for this please
+- when a file is very large, open it in chunks of like 200 lines or 1000 chars, for users ease and to not overload the ide, user can use or stop this feature enytime!
+- when commands such as, tab or theme or open command is executed then show some possible matches for them, like list all avalable theme names for them command in a vertial drop-up, and avalable tabs fr tab command and avalabla files in open command, with arrow keys to move and enter to select!
+- add a init command to edit ~/.gide-init file which has commands to run when init, like when someone likes a theme, then he can eit init file to run command theme monokai whenever the editer powerons!, with atleast 10 different config/init options too!
+- add feature to rename/delete/create, files or dirs using built-in explorer, easily, using shortcuts too!
+- add support for ctrl+f/ctrl+h, easy to use, simple process to find matches and replace them maybe, when a text is selected when command runs ctrl+f then find its matches and move them using j,k keys please!
+- command goto, can lead user to that line (in current file only!)
+- command open, can open files, like, open ~/.zshrc 12, this means to open zshrc file at line 12!
+- command b, to open explorer in that dir, b /tmp/data - this opens explorer in that dir!
+- when there are file/paths (which actully exist) or website links (like https;//www.google.com) then (when press space bar) redirect to them, or open those files in seperate tab!
+- make a welcome/help page with all ctrl keys and all manuals and how-to-dos and more!
+- make autocomplete for command pallete! with drop up rather then list!
+- add more usefull info in footer!
+- when there are many files in explorer then when a ise arrow keys to navigate, it just moves out of window and dows not move items, the curser just moves very down and i cannot see other files which are down, fix that issue!
+- when user tries to open same file twice, dont let him do that!
+- also add all new features in README.md!
+- when user focus is on explorer and user presses ctrl+esc key, then move out of that dir to the parent dir, and when user types command `e .` then open explorer in . dir, where current tab's file is located, if current tab is `~/abc/def.c` then open explorer in `~/abc/`. 
+- wllow to move back and forth in command pallet typed command please usign arrow keys!
+- also keep a universal history file for undo+redo and commands written in command pallete please according to users home!
+
+NOTE TO FIX EDITER PROBLEMS!
+- try to parse all special keys like;
+ctrl + arrow up      - [1;5A
+ctrl + arrow down    - [1;5B
+ctrl + arrow left    - [1;5D
+ctrl + arrow right   - [1;5C
+
+alt  + arrow up      - [1;3A
+alt  + arrow down    - [1;3B
+alt  + arrow left    - [1;3D
+alt  + arrow right   - [1;3C
+
+shift + arrow up     - [1;2A 
+shift + arrow down   - [1;2B
+shift + arrow left   - [1;2D
+shift + arrwo right  - [1;2C
+
+- i am unable to write colon in my code anywhere, try to parse ctrl+colon as command, but also find a way to write it in code please!

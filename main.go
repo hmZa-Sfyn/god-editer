@@ -14,7 +14,7 @@ func main() {
 
 	app, err := NewApp(file)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "gide:", err)
+		fmt.Fprintln(os.Stderr, "[gide]:", err)
 		os.Exit(1)
 	}
 	app.Run()
