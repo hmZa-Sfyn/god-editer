@@ -932,8 +932,7 @@ func (a *App) updateCmdSuggestions() {
 		}
 	case "tab":
 		a.CmdSuggestions = make([]string, 0, len(a.Tabs))
-		for i, tab := range a.Tabs {
-			name := tabName(tab, i)
+		for i := range a.Tabs {
 			a.CmdSuggestions = append(a.CmdSuggestions, fmt.Sprintf("tab %d", i+1))
 		}
 	case "o", "open":

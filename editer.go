@@ -29,18 +29,12 @@ func NewBuffer(path string) (*Buffer, error) {
 		return b, nil
 	}
 
-	// Check file size
-	info, err := os.Stat(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			b.Lines = []string{""}
 			return b, nil
 		}
-		return nil, err
-	}
-
-	data, err := os.ReadFile(path)
-	if err != nil {
 		return nil, err
 	}
 
